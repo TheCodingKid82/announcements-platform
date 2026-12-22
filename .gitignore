@@ -6,3 +6,8 @@ node_modules
 .data
 drizzle/meta
 *.tsbuildinfo
+
+# Cloudflare build output and local bindings
+.open-next/
+.wrangler/
+.dev.vars*

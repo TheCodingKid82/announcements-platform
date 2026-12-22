@@ -1,3 +1,4 @@
+import { readWorkerStore, updateWorkerStore } from "./worker-store";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -63,6 +64,7 @@ function seedStore(): PlatformStore {
 }
 
 export async function readLocalStore(): Promise<PlatformStore> {
+  if (process.env.PLATFORM_WORKER === "true") return normalizeStore(await readWorkerStore());
   await mkdir(dataDir, { recursive: true });
   try {
     const raw = await readFile(storePath, "utf8");
@@ -91,12 +93,15 @@ function normalizeStore(store: PlatformStore): PlatformStore {
   return store;
 }
 
-export async function writeLocalStore(store: PlatformStore) {
+async function writeLocalStore(store: PlatformStore) {
   await mkdir(dataDir, { recursive: true });
   await writeFile(storePath, `${JSON.stringify(store, null, 2)}\n`);
 }
 
 export async function updateLocalStore<T>(mutate: (store: PlatformStore) => T | Promise<T>) {
+  if (process.env.PLATFORM_WORKER === "true") {
+    return updateWorkerStore(state => mutate(normalizeStore(state)));
+  }
   const store = await readLocalStore();
   const result = await mutate(store);
   await writeLocalStore(store);

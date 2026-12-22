@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "announcements-platform",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "4e306be3c12b4cbb9684be263d62bc04"
+    }
+  ],
+  "vars": {
+    "LIVE_TRAFFIC": "false",
+    "APP_HOST": "announcements-platform.andrew-e72.workers.dev",
+    "PLATFORM_WORKER": "true"
+  },
+  "triggers": {
+    "crons": []
+  }
+}

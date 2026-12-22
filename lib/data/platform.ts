@@ -581,30 +581,37 @@ export async function processQueuedDeliveries(dispatch: (job: {
   announcement: AnnouncementRecord;
   subscriber: SubscriberRecord;
 }) => Promise<{ status: string; externalId?: string | null; failureReason?: string | null }>) {
-  return updateLocalStore(async (store) => {
-    const queued = store.deliveries.filter((item) => item.status === "queued").slice(0, 100);
-    for (const delivery of queued) {
+  // Claim once before doing network I/O. An interrupted send remains in
+  // processing for review instead of automatically sending it twice.
+  const jobs = await updateLocalStore(store => {
+    const queued = store.deliveries.filter(item => item.status === "queued").slice(0, 100);
+    return queued.map(delivery => {
       delivery.status = "processing";
-    }
-    for (const delivery of queued) {
-      try {
-        const announcement = store.announcements.find((item) => item.id === delivery.announcementId);
-        const subscriber = store.subscribers.find((item) => item.id === delivery.subscriberId);
-        if (!announcement || !subscriber) throw new Error("Delivery is missing its announcement or subscriber");
-        const result = await dispatch({ delivery, announcement, subscriber });
-        delivery.status = result.status;
-        delivery.externalId = result.externalId ?? null;
-        delivery.failureReason = result.failureReason ?? null;
-        if (result.status === "delivered" || result.status === "opened") delivery.deliveredAt = now();
-        if (result.status === "opened") delivery.openedAt = now();
-      } catch (error) {
-        delivery.status = "failed";
-        delivery.failureReason = error instanceof Error ? error.message : "Delivery failed";
-      }
-    }
-    refreshAnnouncementCounters(store);
-    return { processed: queued.length };
+      const announcement = store.announcements.find(item => item.id === delivery.announcementId);
+      const subscriber = store.subscribers.find(item => item.id === delivery.subscriberId);
+      return { delivery, announcement, subscriber };
+    });
   });
+  for (const { delivery, announcement, subscriber } of jobs) {
+    let result: Awaited<ReturnType<typeof dispatch>>;
+    try {
+      if (!announcement || !subscriber) throw new Error("Delivery is missing its announcement or subscriber");
+      result = await dispatch({ delivery, announcement, subscriber });
+    } catch (error) {
+      result = { status: "failed", failureReason: error instanceof Error ? error.message : "Delivery failed" };
+    }
+    await updateLocalStore(store => {
+      const current = store.deliveries.find(item => item.id === delivery.id);
+      if (!current || current.status !== "processing") return;
+      current.status = result.status;
+      current.externalId = result.externalId ?? null;
+      current.failureReason = result.failureReason ?? null;
+      if (result.status === "delivered" || result.status === "opened") current.deliveredAt = now();
+      if (result.status === "opened") current.openedAt = now();
+      refreshAnnouncementCounters(store);
+    });
+  }
+  return { processed: jobs.length };
 }
 
 export async function listApiKeys() {

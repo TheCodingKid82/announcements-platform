@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  serverExternalPackages: ["pg", "pg-cloudflare"],
   outputFileTracingRoot: process.cwd(),
   reactStrictMode: true,
   // The limo white-label lives on limos.osis.co (comms-by-osis deploy).
